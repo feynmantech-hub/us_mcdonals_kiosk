@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>McDonald's US Kiosk</title>
+    <style>
+        /* --- US BRANDING & RESET --- */
+        :root {
+            --mcd-red: #DA291C;
+            --mcd-yellow: #FFC72C;
+            --mcd-black: #27251F;
+            --mcd-gray: #f2f2f2;
+            --shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+        body { margin: 0; background-color: #111; display: flex; justify-content: center; height: 100vh; overflow: hidden; }
+
+        /* --- FRAME --- */
+        #kiosk-frame {
+            width: 100%; max-width: 500px; height: 100%;
+            background-color: #fff;
+            position: relative; display: flex; flex-direction: column;
+        }
+
+        /* --- HEADER --- */
+        header {
+            height: 70px; background-color: #fff; 
+            display: flex; justify-content: center; align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05); z-index: 10;
+        }
+        .logo { width: 50px; height: 50px; background: var(--mcd-red); border-radius: 5px; display:flex; justify-content:center; align-items:center; color: var(--mcd-yellow); font-size: 3rem; font-weight: bold; line-height: 1;}
+
+        /* --- SCREENS --- */
+        .screen { display: none; flex-direction: column; height: 100%; width: 100%; position: absolute; top: 0; left: 0; background: white; }
+        .screen.active { display: flex; z-index: 1; }
+
+        /* --- ATTRACT SCREEN (START) --- */
+        #screen-attract {
+            justify-content: center; align-items: center;
+            background: url('https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/McDonald%27s_Golden_Arches.svg/1200px-McDonald%27s_Golden_Arches.svg.png') no-repeat center center;
+            background-size: 50%;
+            background-color: var(--mcd-red);
+        }
+        .tap-to-start {
+            margin-top: 300px; color: white; font-size: 2rem; font-weight: bold; 
+            animation: pulse 2s infinite; text-align: center;
+        }
+        @keyframes pulse { 0% { opacity: 0.8; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } 100% { opacity: 0.8; transform: scale(1); } }
+
+        /* --- BOTTOM NAV (Global) --- */
+        .bottom-nav {
+            position: absolute; bottom: 0; width: 100%; height: 80px;
+            background: #fff; border-top: 1px solid #ddd;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 20px; z-index: 20;
+        }
+        .lang-btn {
+            background: #f0f0f0; padding: 10px 20px; border-radius: 30px;
+            font-weight: bold; color: #333; display: flex; align-items: center; gap: 10px;
+            cursor: pointer;
+        }
+        .accessibility-icon { font-size: 1.5rem; color: #005eb8; }
+
+        /* --- DINING MODE --- */
+        .dining-grid {
+            display: flex; flex-direction: column; height: 100%; padding: 100px 20px 100px; gap: 20px;
+            background: #f9f9f9;
+        }
+        .dining-card {
+            flex: 1; background: white; border-radius: 15px; box-shadow: var(--shadow);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            font-size: 1.8rem; font-weight: bold; color: var(--mcd-black);
+            border: 3px solid transparent; transition: 0.2s;
+        }
+        .dining-card:active { border-color: var(--mcd-yellow); transform: scale(0.98); }
+        .dining-img { font-size: 5rem; margin-bottom: 20px; }
+
+        /* --- MENU SCREEN --- */
+        .menu-container { display: flex; height: 100%; padding-top: 70px; padding-bottom: 80px; }
+        
+        /* Sidebar */
+        .sidebar {
+            width: 100px; background: #f4f4f4; overflow-y: auto;
+            display: flex; flex-direction: column; align-items: center; padding-top: 20px;
+        }
+        .cat-item {
+            width: 80px; height: 80px; margin-bottom: 15px; border-radius: 50%;
+            background: white; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); font-size: 0.7rem; text-align: center; color: #555;
+            flex-shrink: 0;
+        }
+        .cat-item.active { background: var(--mcd-black); color: white; }
+        .cat-emoji { font-size: 2rem; margin-bottom: 5px; }
+
+        /* Product Grid */
+        .product-area { flex: 1; background: white; padding: 20px; overflow-y: auto; }
+        .section-title { font-size: 2rem; font-weight: bold; margin-bottom: 20px; color: var(--mcd-black); }
+        
+        .p-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .p-card {
+            border: 1px solid #eee; border-radius: 10px; padding: 15px; text-align: center;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .p-img { font-size: 4rem; margin-bottom: 10px; }
+        .p-name { font-weight: bold; margin-bottom: 5px; line-height: 1.2; height: 40px; display:flex; align-items:center; justify-content:center;}
+        .p-cal { font-size: 0.8rem; color: #888; margin-bottom: 5px; }
+        .p-price { font-size: 1.1rem; font-weight: bold; color: var(--mcd-black); }
+
+        /* --- MODAL (Meal Upsell) --- */
+        .modal-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 50; display: none;
+            justify-content: center; align-items: center; padding: 20px;
+        }
+        .modal-box {
+            background: white; width: 100%; max-width: 400px; border-radius: 15px;
+            overflow: hidden; display: flex; flex-direction: column;
+            animation: popIn 0.3s;
+        }
+        @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        
+        .modal-header { background: var(--mcd-black); color: white; padding: 20px; font-size: 1.5rem; font-weight: bold; text-align: center; }
+        .modal-body { padding: 30px 20px; text-align: center; }
+        .modal-options { display: flex; gap: 15px; padding: 20px; }
+        .modal-btn {
+            flex: 1; padding: 20px 10px; border-radius: 10px; font-weight: bold; font-size: 1rem;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            border: 2px solid #ddd;
+        }
+        .btn-meal { background: var(--mcd-yellow); border-color: var(--mcd-yellow); color: black; }
+        .btn-solo { background: white; color: #555; }
+
+        /* --- LANGUAGE SELECTOR --- */
+        #lang-modal { align-items: flex-end; }
+        .lang-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 20px; background: white;
+            width: 100%; border-radius: 20px 20px 0 0;
+        }
+        .lang-option {
+            padding: 15px; background: #f9f9f9; border-radius: 10px; text-align: center; font-weight: bold;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .lang-option.active { border: 2px solid var(--mcd-yellow); background: #fffbe6; }
+
+        /* --- CART BAR --- */
+        .cart-bar {
+            height: 80px; background: var(--mcd-black); color: white;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 20px; display: none; /* Hidden initially */
+        }
+        .checkout-btn {
+            background: var(--mcd-yellow); color: black; padding: 10px 30px;
+            border-radius: 5px; font-weight: bold; font-size: 1.2rem;
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="kiosk-frame">
+    
+    <header id="main-header" style="display:none;">
+        <div class="logo">M</div>
+    </header>
+
+    <div id="screen-attract" class="screen active" onclick="goToStep('dining')">
+        <div class="logo" style="transform: scale(2); box-shadow:none;">M</div>
+        <div class="tap-to-start" id="lbl-start">ORDER HERE</div>
+        
+        <div class="bottom-nav" onclick="event.stopPropagation()">
+            <div class="accessibility-icon">♿</div>
+            <div class="lang-btn" onclick="openLangModal()">
+                <span id="current-lang-flag">🇺🇸</span> 
+                <span id="current-lang-name">English</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-dining" class="screen">
+        <div class="dining-grid">
+            <div class="dining-card" onclick="goToStep('menu')">
+                <div class="dining-img">🍽️</div>
+                <span id="lbl-eatin">Eat In</span>
+            </div>
+            <div class="dining-card" onclick="goToStep('menu')">
+                <div class="dining-img">🛍️</div>
+                <span id="lbl-takeout">Take Out</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-menu" class="screen">
+        <div class="menu-container">
+            <div class="sidebar">
+                <div class="cat-item active" onclick="filterMenu('burger')">
+                    <div class="cat-emoji">🍔</div>
+                    <span id="cat-burger">Burgers</span>
+                </div>
+                <div class="cat-item" onclick="filterMenu('chicken')">
+                    <div class="cat-emoji">🍗</div>
+                    <span id="cat-chicken">Chicken</span>
+                </div>
+                <div class="cat-item" onclick="filterMenu('drink')">
+                    <div class="cat-emoji">🥤</div>
+                    <span id="cat-drink">Drinks</span>
+                </div>
+            </div>
+            <div class="product-area">
+                <div class="section-title" id="menu-title">Burgers</div>
+                <div class="p-grid" id="product-list">
+                    </div>
+            </div>
+        </div>
+        <div class="cart-bar" id="cart-bar">
+            <div>
+                <div style="font-size:0.8rem; opacity:0.8;" id="lbl-total">Total</div>
+                <div style="font-size:1.5rem; font-weight:bold;">$<span id="cart-total">0.00</span></div>
+            </div>
+            <div class="checkout-btn" onclick="finishOrder()" id="lbl-pay">Checkout</div>
+        </div>
+    </div>
+
+    <div id="screen-finish" class="screen" style="justify-content:center; align-items:center; background:var(--mcd-yellow);">
+        <div style="font-size:5rem;">💳</div>
+        <h1 style="margin-top:20px;">Processing...</h1>
+    </div>
+
+    <div class="modal-overlay" id="upsell-modal">
+        <div class="modal-box">
+            <div class="modal-header" id="lbl-make-meal">Make it a Meal?</div>
+            <div class="modal-body">
+                <div style="font-size:4rem;">🍟🥤</div>
+                <p style="color:#666; margin-top:10px;" id="lbl-meal-desc">Includes Medium Fries & Drink</p>
+            </div>
+            <div class="modal-options">
+                <div class="modal-btn btn-solo" onclick="addToCart(false)">
+                    <span id="lbl-no-thanks">No Thanks</span>
+                    <span style="font-size:0.8rem; margin-top:5px;">+$0.00</span>
+                </div>
+                <div class="modal-btn btn-meal" onclick="addToCart(true)">
+                    <span id="lbl-yes-meal">Medium Meal</span>
+                    <span style="font-size:0.8rem; margin-top:5px;">+$3.50</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="lang-modal" onclick="closeLangModal()">
+        <div class="lang-grid" onclick="event.stopPropagation()">
+            <div class="lang-option" onclick="setLang('en')">🇺🇸 English</div>
+            <div class="lang-option" onclick="setLang('zh')">🇨🇳 中文</div>
+            <div class="lang-option" onclick="setLang('ja')">🇯🇵 日本語</div>
+            <div class="lang-option" onclick="setLang('fr')">🇫🇷 Français</div>
+            <div class="lang-option" onclick="setLang('de')">🇩🇪 Deutsch</div>
+            <div class="lang-option" onclick="setLang('es')">🇪🇸 Español</div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // --- DICTIONARY ---
+    const dict = {
+        en: { start: "ORDER HERE", eatin: "Eat In", takeout: "Take Out", burger: "Burgers", chicken: "Chicken", drink: "Drinks", makeMeal: "Make it a Meal?", mealDesc: "Includes Fries & Drink", no: "Item Only", yes: "Add Meal", total: "Total", pay: "Checkout", processing: "Processing..." },
+        zh: { start: "點餐", eatin: "內用", takeout: "外帶", burger: "漢堡", chicken: "雞肉", drink: "飲料", makeMeal: "升級套餐?", mealDesc: "含薯條與飲料", no: "單點", yes: "升級", total: "總計", pay: "結帳", processing: "處理中..." },
+        ja: { start: "注文する", eatin: "店内", takeout: "お持ち帰り", burger: "バーガー", chicken: "チキン", drink: "ドリンク", makeMeal: "セットにしますか？", mealDesc: "ポテトとドリンク付き", no: "単品", yes: "セット", total: "合計", pay: "お会計", processing: "処理中..." },
+        fr: { start: "COMMANDER", eatin: "Sur place", takeout: "À emporter", burger: "Burgers", chicken: "Poulet", drink: "Boissons", makeMeal: "En menu ?", mealDesc: "Avec frites et boisson", no: "Seul", yes: "Menu", total: "Total", pay: "Payer", processing: "Traitement..." },
+        de: { start: "BESTELLEN", eatin: "Hier essen", takeout: "Mitnehmen", burger: "Burger", chicken: "Hähnchen", drink: "Getränke", makeMeal: "Als Menü?", mealDesc: "Mit Pommes & Getränk", no: "Einzeln", yes: "Menü", total: "Gesamt", pay: "Bezahlen", processing: "Verarbeitung..." },
+        es: { start: "PEDIR", eatin: "Para comer aquí", takeout: "Para llevar", burger: "Hamburguesas", chicken: "Pollo", drink: "Bebidas", makeMeal: "¿Hacerlo Menú?", mealDesc: "Incluye papas y bebida", no: "Solo", yes: "Menú", total: "Total", pay: "Pagar", processing: "Procesando..." }
+    };
+
+    // --- PRODUCTS ---
+    const products = [
+        { id: 'b1', type: 'burger', price: 5.99, cal: 550, img: '🍔', names: { en: 'Big Mac', zh: '大麥克', ja: 'ビッグマック', fr: 'Big Mac', de: 'Big Mac', es: 'Big Mac' } },
+        { id: 'b2', type: 'burger', price: 4.79, cal: 520, img: '🥪', names: { en: 'Qtr Pounder', zh: '四盎司牛肉堡', ja: 'クォーターパウンダー', fr: 'Royal Cheese', de: 'Hamburger Royal', es: 'Cuarto de Libra' } },
+        { id: 'b3', type: 'burger', price: 2.49, cal: 300, img: '🥯', names: { en: 'Cheeseburger', zh: '吉事漢堡', ja: 'チーズバーガー', fr: 'Cheeseburger', de: 'Cheeseburger', es: 'Hamburguesa Queso' } },
+        { id: 'c1', type: 'chicken', price: 4.99, cal: 420, img: '🍗', names: { en: 'McNuggets 10pc', zh: '麥克雞塊 10塊', ja: 'ナゲット 10P', fr: 'Nuggets x10', de: 'Nuggets 10er', es: 'Nuggets x10' } },
+        { id: 'c2', type: 'chicken', price: 5.19, cal: 470, img: '🥪', names: { en: 'McChicken', zh: '麥香雞', ja: 'マックチキン', fr: 'McChicken', de: 'McChicken', es: 'McPollo' } },
+        { id: 'd1', type: 'drink', price: 1.99, cal: 150, img: '🥤', names: { en: 'Coke', zh: '可樂', ja: 'コーラ', fr: 'Coca', de: 'Cola', es: 'Coca-Cola' } },
+        { id: 'd2', type: 'drink', price: 2.19, cal: 140, img: '🧋', names: { en: 'Iced Coffee', zh: '冰咖啡', ja: 'アイスコーヒー', fr: 'Café glacé', de: 'Eiskaffee', es: 'Café Helado' } }
+    ];
+
+    // --- STATE ---
+    let lang = 'en';
+    let cartTotal = 0;
+    let pendingItem = null; // Item currently being decided (meal or solo)
+    let currentCategory = 'burger';
+
+    // --- NAVIGATION ---
+    function goToStep(step) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(`screen-${step}`).classList.add('active');
+
+        // Header Logic
+        const header = document.getElementById('main-header');
+        if (step === 'attract') {
+            header.style.display = 'none';
+        } else {
+            header.style.display = 'flex';
+        }
+
+        // Init Menu
+        if (step === 'menu') {
+            document.getElementById('cart-bar').style.display = 'flex';
+            filterMenu('burger');
+        }
+    }
+
+    // --- LANGUAGE ---
+    function openLangModal() { document.getElementById('lang-modal').style.display = 'flex'; }
+    function closeLangModal() { document.getElementById('lang-modal').style.display = 'none'; }
+
+    function setLang(code) {
+        lang = code;
+        const map = { en:'🇺🇸 English', zh:'🇨🇳 中文', ja:'🇯🇵 日本語', fr:'🇫🇷 Français', de:'🇩🇪 Deutsch', es:'🇪🇸 Español' };
+        document.getElementById('current-lang-name').innerText = map[code].split(' ')[1];
+        document.getElementById('current-lang-flag').innerText = map[code].split(' ')[0];
+        
+        // Update Labels
+        const t = dict[code];
+        document.getElementById('lbl-start').innerText = t.start;
+        document.getElementById('lbl-eatin').innerText = t.eatin;
+        document.getElementById('lbl-takeout').innerText = t.takeout;
+        
+        document.getElementById('cat-burger').innerText = t.burger;
+        document.getElementById('cat-chicken').innerText = t.chicken;
+        document.getElementById('cat-drink').innerText = t.drink;
+        
+        document.getElementById('lbl-make-meal').innerText = t.makeMeal;
+        document.getElementById('lbl-meal-desc').innerText = t.mealDesc;
+        document.getElementById('lbl-no-thanks').innerText = t.no;
+        document.getElementById('lbl-yes-meal').innerText = t.yes;
+        
+        document.getElementById('lbl-total').innerText = t.total;
+        document.getElementById('lbl-pay').innerText = t.pay;
+        
+        // Refresh Menu if active
+        if(document.getElementById('screen-menu').classList.contains('active')) {
+            filterMenu(currentCategory);
+        }
+
+        closeLangModal();
+    }
+
+    // --- MENU LOGIC ---
+    function filterMenu(cat) {
+        currentCategory = cat;
+        // Sidebar active state
+        document.querySelectorAll('.cat-item').forEach(el => el.classList.remove('active'));
+        if(cat==='burger') document.querySelectorAll('.cat-item')[0].classList.add('active');
+        if(cat==='chicken') document.querySelectorAll('.cat-item')[1].classList.add('active');
+        if(cat==='drink') document.querySelectorAll('.cat-item')[2].classList.add('active');
+
+        // Title
+        document.getElementById('menu-title').innerText = dict[lang][cat];
+
+        // Render Items
+        const list = document.getElementById('product-list');
+        list.innerHTML = '';
+        const items = products.filter(p => p.type === cat);
+
+        items.forEach(p => {
+            const card = document.createElement('div');
+            card.className = 'p-card';
+            card.onclick = () => clickItem(p);
+            card.innerHTML = `
+                <div class="p-img">${p.img}</div>
+                <div class="p-name">${p.names[lang]}</div>
+                <div class="p-cal">${p.cal} Cal</div>
+                <div class="p-price">$${p.price}</div>
+            `;
+            list.appendChild(card);
+        });
+    }
+
+    function clickItem(product) {
+        pendingItem = product;
+        if (product.type !== 'drink') {
+            // Show Meal Upsell
+            document.getElementById('upsell-modal').style.display = 'flex';
+        } else {
+            // Drinks usually don't trigger "Make it a meal" in this simple logic
+            addToCart(false);
+        }
+    }
+
+    function addToCart(isMeal) {
+        let price = pendingItem.price;
+        if (isMeal) price += 3.50; // Meal upcharge
+        
+        cartTotal += price;
+        document.getElementById('cart-total').innerText = cartTotal.toFixed(2);
+        
+        // Hide modal
+        document.getElementById('upsell-modal').style.display = 'none';
+    }
+
+    function finishOrder() {
+        if (cartTotal > 0) {
+            goToStep('finish');
+            setTimeout(() => {
+                alert("Order #" + Math.floor(Math.random()*900+100));
+                location.reload();
+            }, 2000);
+        }
+    }
+
+</script>
+</body>
+</html>
